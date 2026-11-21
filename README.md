@@ -1,12 +1,12 @@
-# UniDet: Proposal-Level Fusion of Lightweight and Vision–Language Foundation Detectors for Remote Sensing Object Detection
+# CoFuse: Complementary Proposal-Level Fusion of Lightweight and Vision–Language Foundation Detectors for Remote Sensing Object Detection
 
-This repository contains the core proposal-level fusion code for UniDet. UniDet combines lightweight object detectors with vision–language foundation detectors, including YOLO paired with LAE-DINO, GroundingDINO, or GLIP. Experiments cover object detection in remote-sensing and natural images.
+This repository contains the core proposal-level fusion code for CoFuse. CoFuse combines lightweight object detectors with vision–language foundation detectors, including YOLO paired with LAE-DINO, GroundingDINO, or GLIP. Experiments cover object detection in remote-sensing and natural images.
 
 ## Framework
 
 The framework consists of three stages: dual detection, multi-source proposal coordination, and feature fusion and prediction. Outputs from the lightweight and foundation detectors are calibrated and organized into proposals. Regional features, category semantics, and detection priors are then combined to generate final predictions.
 
-![UniDet framework](assets/framework.png)
+![CoFuse framework](assets/framework.png)
 
 ## Experimental Results
 
