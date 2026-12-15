@@ -1,72 +1,98 @@
-# CoFuse: Complementary Proposal-Level Fusion of Lightweight and Vision–Language Foundation Detectors for Remote Sensing Object Detection
+# PLF-HetNet: Proposal-Level Fusion of Heterogeneous Networks for Remote Sensing Object Detection
 
-This repository contains the core proposal-level fusion code for CoFuse. CoFuse combines lightweight object detectors with vision–language foundation detectors, including YOLO paired with LAE-DINO, GroundingDINO, or GLIP. Experiments cover object detection in remote-sensing and natural images.
+Official code repository for **PLF-HetNet** (*Proposal-Level Fusion of Heterogeneous Networks for Remote Sensing Object Detection*).
+
+PLF-HetNet combines a task-adapted lightweight convolutional detector (YOLOv5/v8/v11) with a frozen vision–language foundation detector (LAE-DINO, Grounding DINO, or GLIP) at the proposal level. Both detectors are kept frozen during fusion training, requiring only ~4.0–4.2M newly added trainable parameters to recover objects missed by either model while suppressing false positives and category confusion across remote sensing (DIOR, DOTA-v2.0 HBB) and natural-image (COCO 2017, LVIS-F100) benchmarks.
 
 ## Framework
 
-The framework consists of three stages: dual detection, multi-source proposal coordination, and feature fusion and prediction. Outputs from the lightweight and foundation detectors are calibrated and organized into proposals. Regional features, category semantics, and detection priors are then combined to generate final predictions.
+PLF-HetNet consists of three parts:
+1. **Heterogeneous Networks**: a task-adapted lightweight detector providing proposals, category priors, and multiscale intermediate feature maps, paired with a frozen foundation detector providing complementary proposals and region–text token responses (with optional prior-guided prompt reordering during online inference).
+2. **Multi-Source Proposal Coordination Module**: optionally calibrates lightweight proposal reliability, aligns foundation token responses to the target category space via a semantic extraction component, associates overlapping proposals while retaining single-branch detections via **Cross-Model Complementary Proposal Aggregation (CMCPA)**, and extracts proposal-level visual features via a **Region Feature Encoder (RFE)**.
+3. **Feature Fusion Module**: integrates RoI, All Lightweight, Union Prior, and Semantic tokens through semantics-guided cross-attention, a Transformer encoder, pooling, and gated prediction heads to refine classification, bounding-box coordinates, and confidence scores.
 
-![CoFuse framework](assets/framework.png)
+![PLF-HetNet framework](assets/framework.png)
 
 ## Experimental Results
 
-The table reports results from the paper for detector combinations corresponding to the code directories in this repository. All metrics are percentages.
+The table below reports paper results for the six detector combinations corresponding directly to the code directories provided in this repository (all metrics in %). Across all 18 evaluated combinations in the paper, PLF-HetNet outperforms both constituent detectors on the primary metric of each dataset, reaching up to **88.34% mAP50** on DIOR (`YOLOv11s + LAE-DINO`), **59.36% mAP50:95** on DOTA-v2.0 HBB (`YOLOv11s + LAE-DINO`), **52.98% mAP50:95** on COCO 2017 (`YOLOv11m + Grounding DINO`), and **40.97% mAP** on LVIS-F100 (`YOLOv8m + GLIP`).
 
-| Dataset | Detector combination | Metric | Fusion result |
+| Dataset | Detector Combination | Primary Metric | PLF-HetNet (ours) |
 |---|---|---|---:|
 | DIOR | YOLOv5s + LAE-DINO | mAP50 | 87.93 |
 | DOTA-v2.0 HBB | YOLOv11s + LAE-DINO | mAP50:95 | 59.36 |
-| COCO 2017 | YOLOv11m + GroundingDINO | mAP50:95 | 52.98 |
+| COCO 2017 | YOLOv11m + Grounding DINO | mAP50:95 | 52.98 |
 | COCO 2017 | YOLOv11m + GLIP | mAP50:95 | 52.20 |
 | LVIS-F100 | YOLOv5m + GLIP | mAP | 36.22 |
-| LVIS-F100 | YOLOv11m + GroundingDINO | mAP | 40.61 |
+| LVIS-F100 | YOLOv11m + Grounding DINO | mAP | 40.61 |
 
-DIOR results are based on 586 evaluation images. DOTA-v2.0 HBB results are based on 874 validation images and evaluated in original image coordinates. COCO 2017 results are based on val2017. LVIS-F100 is a constructed subset of 100 categories. Each dataset uses its own evaluation settings; metrics should not be compared directly across datasets.
+- **DIOR**: 20 categories; 586 evaluation images (3,379 instances) following the LAE-DINO split, with 8,917 training and 2,222 validation images.
+- **DOTA-v2.0 HBB**: 18 categories; 874 validation images evaluated in original image coordinates using horizontal bounding boxes.
+- **COCO 2017**: 80 categories; 118,287 training and 5,000 validation (`val2017`) images.
+- **LVIS-F100**: 100 frequent categories stratified from LVIS v1.0 into relative Tail (33), Medium (34), and Head (33) groups, with 44,768 training and 8,906 validation images.
 
-## Detection Visualizations
+Each dataset follows its respective evaluation protocol; metrics should not be compared directly across datasets.
 
-The figure compares ground truth, lightweight detector, foundation detector, and fusion results on DIOR and DOTA-v2.0 HBB. The top row uses YOLOv5s + LAE-DINO; the bottom row uses YOLOv11s + LAE-DINO.
+## Qualitative Detection Comparisons
 
-![Detection comparisons on DIOR and DOTA-v2.0 HBB](assets/dior_dota.png)
+Qualitative comparison of ground truth, lightweight detector, foundation detector, and PLF-HetNet on DIOR (`YOLOv5s + LAE-DINO`, image `00626`, top row) and DOTA-v2.0 HBB (`YOLOv11s + LAE-DINO`, image `P1325_0013`, bottom row):
 
-In the legend, green indicates correct detections, red indicates false positives, yellow indicates objects missed by the corresponding baseline, and purple indicates objects detected by fusion but missed by at least one baseline.
+![Qualitative detection comparison on DIOR and DOTA-v2.0 HBB](assets/dior_dota.png)
+
+In the visualization, green indicates true positives (TP), red indicates false positives (FP), yellow indicates objects missed by the corresponding baseline, and purple indicates fusion true positives missed by at least one baseline.
 
 ## Code Structure
 
 ```text
+├── assets/
+│   ├── framework.png            # Overall architecture of PLF-HetNet
+│   └── dior_dota.png            # Qualitative detection comparisons
 ├── lae-dino_code/
-│   ├── DIOR_v5/                 # DIOR experiment code
-│   └── DOTA_v11/                # DOTA experiment code
+│   ├── DIOR_v5/                 # DIOR: YOLOv5s + LAE-DINO
+│   └── DOTA_v11/                # DOTA-v2.0 HBB: YOLOv11s + LAE-DINO
 ├── gdino_code/
-│   ├── GDINO_COCO_YOLO11m/      # COCO: YOLO11m + GroundingDINO
-│   └── GDINO_LVIS_YOLO11m/      # LVIS: YOLO11m + GroundingDINO
-└── glip_code/
-    ├── GLIP_COCO_YOLO11m/       # COCO: YOLO11m + GLIP
-    └── GLIP_LVIS_YOLOv5m/       # LVIS: YOLOv5m + GLIP
+│   ├── GDINO_COCO_YOLO11m/      # COCO 2017: YOLOv11m + Grounding DINO
+│   └── GDINO_LVIS_YOLO11m/      # LVIS-F100: YOLOv11m + Grounding DINO
+├── glip_code/
+│   ├── GLIP_COCO_YOLO11m/       # COCO 2017: YOLOv11m + GLIP
+│   └── GLIP_LVIS_YOLOv5m/       # LVIS-F100: YOLOv5m + GLIP
+└── lvis-f100/
+    ├── build_lvis_f100.py       # Constructs the stratified LVIS-F100 subset
+    └── eval_lvis_f100_longtail.py # Evaluates overall and Tail/Medium/Head mAP
 ```
 
 ## Core Modules
 
-| File | Purpose |
+| File | Role in PLF-HetNet |
 |---|---|
-| `adapters.py` | Adapts detector outputs and intermediate features |
-| `calibrator.py` | Calibrates the reliability of detection results |
-| `universal_union.py` | Organizes proposals from different detectors |
-| `roi_extractor.py` | Extracts region-of-interest features |
-| `fusion.py`, `transformer_fusion.py` | Fuse features and detection results |
-| `loss.py` | Defines loss functions for the fusion model |
-| `experiment.py` | Provides model configuration and experiment-related implementations |
-| `labels.py` | Defines dataset categories |
+| `adapters.py` | Wraps lightweight detector outputs and multiscale intermediate feature maps |
+| `calibrator.py` | Optional lightweight proposal reliability calibrator (offline post-NMS reliability scoring) |
+| `category.py` | Semantic extraction component mapping foundation token responses to target categories |
+| `universal_union.py` | CMCPA: cross-model proposal matching and complementary single-branch retention |
+| `roi_extractor.py` | Region Feature Encoder (RFE): $7\times 7$ RoIAlign over multiscale lightweight feature maps |
+| `fusion.py`, `transformer_fusion.py`, `universal_fusion.py` | Feature fusion module (semantics-guided cross-attention, Transformer encoder, gated heads) |
+| `loss.py` | Training objective (classification, IoU-weighted box refinement, soft-IoU focal confidence, auxiliary terms) |
+| `experiment.py` | End-to-end model assembly and experiment configuration |
+| `labels.py` | Dataset category definitions |
 
-The modules included vary by experiment directory.
+Exact module filenames vary slightly across detector backends.
+
+## Training Configuration
+
+All fusion experiments freeze both constituent detectors and train only the newly added coordination and fusion modules on an NVIDIA RTX 4090 GPU (PyTorch 2.1.2, CUDA 11.8):
+
+- **Optimization**: AdamW, learning rate $10^{-4}$, weight decay $10^{-4}$, 10 epochs, random seed 42.
+- **Fusion Architecture**: hidden dimension 256, 8 attention heads (~4.04–4.24M trainable parameters).
+- **Input Size & Batch Size**: DIOR (800 px, batch size 4), DOTA-v2.0 HBB (YOLO 1024 px / LAE-DINO 800 px, batch size 4), COCO 2017 and LVIS-F100 (640 px, batch size 8).
+- **Loss Hyperparameters**: positive proposal threshold $\text{IoU} \ge 0.50$; primary loss weights $\lambda_{\mathrm{cls}} = 1.0$, $\lambda_{\mathrm{box}} = 5.0$, $\lambda_{\mathrm{conf}} = 1.0$; confidence focal loss $\alpha_{\mathrm{f}} = 0.75$, $\gamma = 2.0$; IoU-stratified positive box weights $w_i \in \{1.0, 2.0, 3.0\}$ for input IoU in $[0.50, 0.70)$, $[0.70, 0.85)$, and $[0.85, 1.00]$ (scaled by $0.5$ for foundation-only proposals).
 
 ## Environment Setup
 
 ### 1. Base Environment
 
-The following environment is recorded for the remote-sensing experiments:
+Reference environment recorded from the remote sensing experiments:
 
-| Component | Reference version |
+| Component | Reference Version |
 |---|---|
 | Python | 3.10.8 |
 | PyTorch | 2.1.2 + CUDA 11.8 |
@@ -81,18 +107,16 @@ The following environment is recorded for the remote-sensing experiments:
 | pycocotools | 2.0.11 |
 | timm | 1.0.29 |
 
-These versions are a reference from the LAE-DINO remote-sensing experiments. GroundingDINO and GLIP experiments also require the dependencies specified by their respective foundation detector projects. PyTorch, torchvision, CUDA, and MMCV versions must be compatible.
-
-For example, create a Conda environment and install the CUDA 11.8 builds of PyTorch and torchvision:
+Grounding DINO and GLIP experiments additionally require the dependencies of their respective upstream detector repositories. Ensure PyTorch, torchvision, CUDA, and MMCV builds are compatible.
 
 ```bash
-conda create -n fusion python=3.10.8 -y
-conda activate fusion
+conda create -n plf-hetnet python=3.10.8 -y
+conda activate plf-hetnet
 python -m pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cu118
 python -m pip install numpy==1.26.4 ultralytics==8.3.0 opencv-python==4.10.0.84
 ```
 
-Configure the remaining dependencies according to the installation requirements of the relevant foundation detector. Select an MMCV build whose CUDA extensions are compatible with the environment. Use the following commands to check Python, PyTorch, and GPU availability:
+Verify the environment:
 
 ```bash
 python --version
@@ -101,20 +125,17 @@ python -c "import torch, torchvision; print('PyTorch:', torch.__version__); prin
 
 ### 2. Foundation Detectors and Weights
 
-Prepare the detector projects, configurations, and weights for the selected experiment:
+Prepare the corresponding upstream projects, configurations, and pretrained weights:
 
-| Experiment | Foundation models to prepare |
+| Experiment | Required Models & Weights |
 |---|---|
-| DIOR / DOTA | The corresponding YOLO model, LAE-DINO project and configuration, LAE-DINO weights, and BERT files |
-| COCO / LVIS + GroundingDINO | The corresponding YOLO model, GroundingDINO project, configuration, and weights |
-| COCO / LVIS + GLIP | The corresponding YOLO model, GLIP project, configuration, weights, and runtime components |
+| DIOR / DOTA-v2.0 HBB | Task-adapted YOLO (v5s/v8s/v11s), LAE-DINO Swin-T (LAE-1M weights), and BERT weights |
+| COCO 2017 / LVIS-F100 + Grounding DINO | Task-adapted YOLO (v5m/v8m/v11m) and Grounding DINO (OGC weights) |
+| COCO 2017 / LVIS-F100 + GLIP | Task-adapted YOLO (v5m/v8m/v11m) and GLIP (OG weights) |
 
-Each experiment also requires fusion weights matching its training configuration. The YOLO model scale, number of classes, and category order must match the experiment dataset.
+### 3. Datasets
 
-### 3. Datasets and Configuration
-
-- **DIOR**: Prepare the images, annotations, and experimental splits using the unified 20-class category order.
-- **DOTA-v2.0 HBB**: Prepare horizontal bounding box images and annotations using the 18-class category order specified by the experiment.
-- **COCO 2017**: Prepare the images and instance annotations, and configure the training and validation dataset paths.
-- **LVIS-F100**: Prepare the 100-class dataset, annotations, and category mapping used in the experiments. The GLIP LVIS code reads the corresponding `mapping.json`.
-
+- **DIOR**: Prepare images, annotations, and splits using the 20-class category order.
+- **DOTA-v2.0 HBB**: Prepare horizontal bounding box annotations using the 18-class category order.
+- **COCO 2017**: Prepare `train2017` and `val2017` images and instance annotations.
+- **LVIS-F100**: Use `lvis-f100/build_lvis_f100.py` to generate the 100-class stratified subset and category mapping (`mapping.json` for GLIP), and `lvis-f100/eval_lvis_f100_longtail.py` for Tail/Medium/Head evaluation.
